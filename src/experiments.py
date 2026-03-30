@@ -217,7 +217,7 @@ def run_all_fsl_baselines(our_model, train_dataset, val_dataset, test_dataset,
     # Nearest Centroid baseline (no training needed)
     print("Computing Nearest Centroid (pixel) baseline...")
     nc_accs = []
-    for _ in tqdm(range(config.N_EPISODES_TEST), desc="NC Baseline", leave=False, mininterval=10):
+    for _ in tqdm(range(config.N_EPISODES_TEST), desc="NC Baseline", leave=False, mininterval=30, miniters=50):
         s_imgs, s_lbls, q_imgs, q_lbls, _ = test_dataset.get_episode(config.N_SHOT, config.N_QUERY)
         s_flat = s_imgs.view(s_imgs.size(0), -1)
         q_flat = q_imgs.view(q_imgs.size(0), -1)
@@ -819,9 +819,10 @@ def collect_dataset_statistics(data_root, train_fruits, test_fruits,
     print("\nTRAINING SET (Seen Fruits):")
     print("-" * 50)
     total_train = 0
+    train_lines = []
     for fruit in train_fruits:
         stats["train"][fruit] = {}
-        print(f"\n  {fruit.upper()}:")
+        fruit_counts = []
         for quality in classes:
             folder = os.path.join(data_root, fruit, quality)
             if os.path.exists(folder):
@@ -829,12 +830,12 @@ def collect_dataset_statistics(data_root, train_fruits, test_fruits,
                              if f.lower().endswith((".jpg", ".jpeg", ".png", ".bmp"))])
             else:
                 count = 0
-                print(f"    {quality}: FOLDER NOT FOUND")
             stats["train"][fruit][quality] = count
             stats["total"]["per_class"][quality] += count
             total_train += count
-            if os.path.exists(folder):
-                print(f"    {quality}: {count} images")
+            fruit_counts.append(f"{quality}: {count}")
+        train_lines.append(f"  {fruit.upper()}: {' | '.join(fruit_counts)}")
+    print("\n".join(train_lines))
 
     stats["total"]["train"] = total_train
     print(f"\n  TOTAL TRAINING: {total_train} images")
@@ -842,9 +843,10 @@ def collect_dataset_statistics(data_root, train_fruits, test_fruits,
     print("\nTEST SET (Unseen Fruits):")
     print("-" * 50)
     total_test = 0
+    test_lines = []
     for fruit in test_fruits:
         stats["test"][fruit] = {}
-        print(f"\n  {fruit.upper()}:")
+        fruit_counts = []
         for quality in classes:
             folder = os.path.join(data_root, fruit, quality)
             if os.path.exists(folder):
@@ -852,25 +854,21 @@ def collect_dataset_statistics(data_root, train_fruits, test_fruits,
                              if f.lower().endswith((".jpg", ".jpeg", ".png", ".bmp"))])
             else:
                 count = 0
-                print(f"    {quality}: FOLDER NOT FOUND")
             stats["test"][fruit][quality] = count
             stats["total"]["per_class"][quality] += count
             total_test += count
-            if os.path.exists(folder):
-                print(f"    {quality}: {count} images")
+            fruit_counts.append(f"{quality}: {count}")
+        test_lines.append(f"  {fruit.upper()}: {' | '.join(fruit_counts)}")
+    print("\n".join(test_lines))
 
     stats["total"]["test"] = total_test
     stats["total"]["images"] = total_train + total_test
     print(f"\n  TOTAL TEST: {total_test} images")
 
-    print("\n" + "=" * 70)
-    print("SUMMARY")
-    print("=" * 70)
-    print(f"Total Images: {stats['total']['images']}")
-    print(f"  - Training (seen): {total_train}")
-    print(f"  - Test (unseen):   {total_test}")
-    print(f"Fresh images:  {stats['total']['per_class']['fresh']}")
-    print(f"Rotten images: {stats['total']['per_class']['rotten']}")
+    print(f"\nSUMMARY: {stats['total']['images']} total images "
+          f"(train: {total_train}, test: {total_test}) | "
+          f"Fresh: {stats['total']['per_class']['fresh']}, "
+          f"Rotten: {stats['total']['per_class']['rotten']}")
     return stats
 
 
@@ -880,69 +878,70 @@ def collect_dataset_statistics(data_root, train_fruits, test_fruits,
 
 def generate_thesis_summary(all_results, dataset_stats, config):
     """Generate complete thesis results summary."""
-    print("=" * 80)
-    print("COMPLETE THESIS RESULTS SUMMARY")
-    print("=" * 80)
+    lines = []
+    lines.append("=" * 80)
+    lines.append("COMPLETE THESIS RESULTS SUMMARY")
+    lines.append("=" * 80)
 
-    print("\n" + "-" * 80)
-    print("1. RESEARCH FOCUS")
-    print("-" * 80)
-    print(f"  Task: Cross-Species Fruit Quality Grading")
-    print(f"  Problem: Binary classification "
-          f"({' vs '.join(c.capitalize() for c in config.CLASSES)}) "
-          f"that generalizes to unseen fruits")
-    print(f"  Method: Few-Shot Learning with Prototypical Networks")
-    print(f"  Key Claim: Model trained on "
-          f"{{{', '.join(f.capitalize() for f in config.TRAIN_FRUITS)}}} "
-          f"generalizes to "
-          f"{{{', '.join(f.capitalize() for f in config.TEST_FRUITS)}}}")
+    lines.append("\n" + "-" * 80)
+    lines.append("1. RESEARCH FOCUS")
+    lines.append("-" * 80)
+    lines.append(f"  Task: Cross-Species Fruit Quality Grading")
+    lines.append(f"  Problem: Binary classification "
+                 f"({' vs '.join(c.capitalize() for c in config.CLASSES)}) "
+                 f"that generalizes to unseen fruits")
+    lines.append(f"  Method: Few-Shot Learning with Prototypical Networks")
+    lines.append(f"  Key Claim: Model trained on "
+                 f"{{{', '.join(f.capitalize() for f in config.TRAIN_FRUITS)}}} "
+                 f"generalizes to "
+                 f"{{{', '.join(f.capitalize() for f in config.TEST_FRUITS)}}}")
 
-    print("\n" + "-" * 80)
-    print("2. DATASET STATISTICS")
-    print("-" * 80)
+    lines.append("\n" + "-" * 80)
+    lines.append("2. DATASET STATISTICS")
+    lines.append("-" * 80)
     if dataset_stats:
-        print(f"  Training Fruits (Seen): {config.TRAIN_FRUITS}")
-        print(f"  Test Fruits (Unseen):   {config.TEST_FRUITS}")
-        print(f"  Classes: {' vs '.join(c.capitalize() for c in config.CLASSES)}")
-        print(f"  Total Training Images:  {dataset_stats['total'].get('train', 'N/A')}")
-        print(f"  Total Test Images:      {dataset_stats['total'].get('test', 'N/A')}")
+        lines.append(f"  Training Fruits (Seen): {config.TRAIN_FRUITS}")
+        lines.append(f"  Test Fruits (Unseen):   {config.TEST_FRUITS}")
+        lines.append(f"  Classes: {' vs '.join(c.capitalize() for c in config.CLASSES)}")
+        lines.append(f"  Total Training Images:  {dataset_stats['total'].get('train', 'N/A')}")
+        lines.append(f"  Total Test Images:      {dataset_stats['total'].get('test', 'N/A')}")
 
-    print("\n" + "-" * 80)
-    print("3. MAIN RESULTS: Cross-Species Generalization")
-    print("-" * 80)
+    lines.append("\n" + "-" * 80)
+    lines.append("3. MAIN RESULTS: Cross-Species Generalization")
+    lines.append("-" * 80)
     if "main_experiment" in all_results and all_results["main_experiment"]:
         main = all_results["main_experiment"]
-        print(f"\n  Overall Accuracy on UNSEEN Fruits:")
-        print(f"    {main['overall']['mean']*100:.1f}% +/- "
-              f"{main['overall']['ci_95']*100:.1f}% (95% CI)")
-        print(f"\n  Per-Fruit Results:")
+        lines.append(f"\n  Overall Accuracy on UNSEEN Fruits:")
+        lines.append(f"    {main['overall']['mean']*100:.1f}% +/- "
+                     f"{main['overall']['ci_95']*100:.1f}% (95% CI)")
+        lines.append(f"\n  Per-Fruit Results:")
         for fruit, data in main.get("per_fruit", {}).items():
-            print(f"    {fruit.capitalize():10}: {data['mean']*100:.1f}% +/- "
-                  f"{data['ci_95']*100:.1f}%")
+            lines.append(f"    {fruit.capitalize():10}: {data['mean']*100:.1f}% +/- "
+                         f"{data['ci_95']*100:.1f}%")
 
-    print("\n" + "-" * 80)
-    print("4. N-SHOT ABLATION STUDY")
-    print("-" * 80)
+    lines.append("\n" + "-" * 80)
+    lines.append("4. N-SHOT ABLATION STUDY")
+    lines.append("-" * 80)
     if "ablation_nshot" in all_results and all_results["ablation_nshot"]:
-        print(f"\n  {'K-Shot':<10} {'Accuracy':<15} {'95% CI':<15}")
-        print("  " + "-" * 40)
+        lines.append(f"\n  {'K-Shot':<10} {'Accuracy':<15} {'95% CI':<15}")
+        lines.append("  " + "-" * 40)
         for k, data in sorted(all_results["ablation_nshot"].items()):
-            print(f"  {k:<10} {data['mean']*100:>10.1f}%    +/-{data['ci_95']*100:>10.1f}%")
+            lines.append(f"  {k:<10} {data['mean']*100:>10.1f}%    +/-{data['ci_95']*100:>10.1f}%")
 
-    print("\n" + "-" * 80)
-    print("5. BASELINE COMPARISONS")
-    print("-" * 80)
+    lines.append("\n" + "-" * 80)
+    lines.append("5. BASELINE COMPARISONS")
+    lines.append("-" * 80)
     if "baselines" in all_results and all_results["baselines"]:
-        print(f"\n  {'Method':<30} {'Accuracy':<12} {'95% CI':<12}")
-        print("  " + "-" * 55)
+        lines.append(f"\n  {'Method':<30} {'Accuracy':<12} {'95% CI':<12}")
+        lines.append("  " + "-" * 55)
         for method, data in all_results["baselines"].items():
             marker = " ***" if "Ours" in method else ""
-            print(f"  {method:<30} {data['mean']*100:>10.1f}%  "
-                  f"+/-{data['ci_95']*100:>10.1f}%{marker}")
+            lines.append(f"  {method:<30} {data['mean']*100:>10.1f}%  "
+                         f"+/-{data['ci_95']*100:>10.1f}%{marker}")
 
-    print("\n" + "-" * 80)
-    print("6. FIGURES GENERATED")
-    print("-" * 80)
+    lines.append("\n" + "-" * 80)
+    lines.append("6. FIGURES GENERATED")
+    lines.append("-" * 80)
     figures = [
         ("training_curves.png", "Training and validation accuracy/loss curves"),
         ("ablation_nshot.png", "N-shot ablation study results"),
@@ -953,98 +952,103 @@ def generate_thesis_summary(all_results, dataset_stats, config):
     for fname, desc in figures:
         path = os.path.join(config.RESULTS_DIR, fname)
         status = "OK" if os.path.exists(path) else "Missing"
-        print(f"  [{status}] {fname}: {desc}")
+        lines.append(f"  [{status}] {fname}: {desc}")
 
-    print("\n" + "=" * 80)
-    print("END OF RESULTS SUMMARY")
-    print("=" * 80)
+    lines.append("\n" + "=" * 80)
+    lines.append("END OF RESULTS SUMMARY")
+    lines.append("=" * 80)
+
+    print("\n".join(lines))
 
 
 def generate_latex_tables(all_results, config):
     """Generate all LaTeX tables needed for thesis."""
-    print("=" * 70)
-    print("LATEX TABLES FOR THESIS")
-    print("=" * 70)
+    lines = []
+    lines.append("=" * 70)
+    lines.append("LATEX TABLES FOR THESIS")
+    lines.append("=" * 70)
 
     # Table 1: Main Results
-    print("\n% Table: Main Results on Unseen Fruits")
-    print("\\begin{table}[htbp]")
-    print("\\centering")
-    print("\\caption{Cross-species generalization results on unseen fruit types. "
-          f"The model was trained exclusively on "
-          f"{', '.join(f.capitalize() for f in config.TRAIN_FRUITS)} "
-          f"images and tested on "
-          f"{', '.join(f.capitalize() for f in config.TEST_FRUITS)} "
-          f"without any fine-tuning.}}")
-    print("\\label{tab:main_results}")
-    print("\\begin{tabular}{lcc}")
-    print("\\toprule")
-    print("\\textbf{Fruit Species} & \\textbf{Accuracy (\\%)} & \\textbf{95\\% CI} \\\\")
-    print("\\midrule")
+    lines.append("\n% Table: Main Results on Unseen Fruits")
+    lines.append("\\begin{table}[htbp]")
+    lines.append("\\centering")
+    lines.append("\\caption{Cross-species generalization results on unseen fruit types. "
+                 f"The model was trained exclusively on "
+                 f"{', '.join(f.capitalize() for f in config.TRAIN_FRUITS)} "
+                 f"images and tested on "
+                 f"{', '.join(f.capitalize() for f in config.TEST_FRUITS)} "
+                 f"without any fine-tuning.}}")
+    lines.append("\\label{tab:main_results}")
+    lines.append("\\begin{tabular}{lcc}")
+    lines.append("\\toprule")
+    lines.append("\\textbf{Fruit Species} & \\textbf{Accuracy (\\%)} & \\textbf{95\\% CI} \\\\")
+    lines.append("\\midrule")
 
     if "main_experiment" in all_results:
         main = all_results["main_experiment"]
         for fruit in config.TEST_FRUITS:
             if fruit in main.get("per_fruit", {}):
                 d = main["per_fruit"][fruit]
-                print(f"{fruit.capitalize()} (unseen) & {d['mean']*100:.1f} "
-                      f"& $\\pm${d['ci_95']*100:.1f} \\\\")
-        print("\\midrule")
-        print(f"\\textbf{{Overall}} & "
-              f"\\textbf{{{main['overall']['mean']*100:.1f}}} "
-              f"& $\\pm${main['overall']['ci_95']*100:.1f} \\\\")
+                lines.append(f"{fruit.capitalize()} (unseen) & {d['mean']*100:.1f} "
+                             f"& $\\pm${d['ci_95']*100:.1f} \\\\")
+        lines.append("\\midrule")
+        lines.append(f"\\textbf{{Overall}} & "
+                     f"\\textbf{{{main['overall']['mean']*100:.1f}}} "
+                     f"& $\\pm${main['overall']['ci_95']*100:.1f} \\\\")
 
-    print("\\bottomrule")
-    print("\\end{tabular}")
-    print("\\end{table}")
+    lines.append("\\bottomrule")
+    lines.append("\\end{tabular}")
+    lines.append("\\end{table}")
 
     # Table 2: N-Shot Ablation
-    print("\n\n% Table: N-Shot Ablation Study")
-    print("\\begin{table}[htbp]")
-    print("\\centering")
-    print("\\caption{Effect of the number of support examples (shots) on "
-          "classification accuracy for unseen fruit species.}")
-    print("\\label{tab:nshot_ablation}")
-    print("\\begin{tabular}{ccc}")
-    print("\\toprule")
-    print("\\textbf{K (shots)} & \\textbf{Accuracy (\\%)} & \\textbf{95\\% CI} \\\\")
-    print("\\midrule")
+    lines.append("\n\n% Table: N-Shot Ablation Study")
+    lines.append("\\begin{table}[htbp]")
+    lines.append("\\centering")
+    lines.append("\\caption{Effect of the number of support examples (shots) on "
+                 "classification accuracy for unseen fruit species.}")
+    lines.append("\\label{tab:nshot_ablation}")
+    lines.append("\\begin{tabular}{ccc}")
+    lines.append("\\toprule")
+    lines.append("\\textbf{K (shots)} & \\textbf{Accuracy (\\%)} & \\textbf{95\\% CI} \\\\")
+    lines.append("\\midrule")
 
     if "ablation_nshot" in all_results:
         for k in sorted(all_results["ablation_nshot"].keys()):
             d = all_results["ablation_nshot"][k]
-            print(f"{k} & {d['mean']*100:.1f} & $\\pm${d['ci_95']*100:.1f} \\\\")
+            lines.append(f"{k} & {d['mean']*100:.1f} & $\\pm${d['ci_95']*100:.1f} \\\\")
 
-    print("\\bottomrule")
-    print("\\end{tabular}")
-    print("\\end{table}")
+    lines.append("\\bottomrule")
+    lines.append("\\end{tabular}")
+    lines.append("\\end{table}")
 
     # Table 3: Baseline Comparison
-    print("\n\n% Table: Baseline Comparison")
-    print("\\begin{table}[htbp]")
-    print("\\centering")
-    print("\\caption{Comparison of our few-shot prototypical network approach "
-          "against baseline methods on unseen fruit species "
-          f"({', '.join(f.capitalize() for f in config.TEST_FRUITS)}).}}")
-    print("\\label{tab:baseline_comparison}")
-    print("\\begin{tabular}{lcc}")
-    print("\\toprule")
-    print("\\textbf{Method} & \\textbf{Accuracy (\\%)} & \\textbf{95\\% CI} \\\\")
-    print("\\midrule")
+    lines.append("\n\n% Table: Baseline Comparison")
+    lines.append("\\begin{table}[htbp]")
+    lines.append("\\centering")
+    lines.append("\\caption{Comparison of our few-shot prototypical network approach "
+                 "against baseline methods on unseen fruit species "
+                 f"({', '.join(f.capitalize() for f in config.TEST_FRUITS)}).}}")
+    lines.append("\\label{tab:baseline_comparison}")
+    lines.append("\\begin{tabular}{lcc}")
+    lines.append("\\toprule")
+    lines.append("\\textbf{Method} & \\textbf{Accuracy (\\%)} & \\textbf{95\\% CI} \\\\")
+    lines.append("\\midrule")
 
     if "baselines" in all_results:
         for method, d in all_results["baselines"].items():
             method_clean = method.replace("_", "\\_")
             bold = "\\textbf{" if "Ours" in method else ""
             bold_end = "}" if "Ours" in method else ""
-            print(f"{bold}{method_clean}{bold_end} & "
-                  f"{bold}{d['mean']*100:.1f}{bold_end} "
-                  f"& $\\pm${d['ci_95']*100:.1f} \\\\")
+            lines.append(f"{bold}{method_clean}{bold_end} & "
+                         f"{bold}{d['mean']*100:.1f}{bold_end} "
+                         f"& $\\pm${d['ci_95']*100:.1f} \\\\")
 
-    print("\\bottomrule")
-    print("\\end{tabular}")
-    print("\\end{table}")
+    lines.append("\\bottomrule")
+    lines.append("\\end{tabular}")
+    lines.append("\\end{table}")
 
-    print("\n" + "=" * 70)
-    print("Copy the above LaTeX code into your thesis document")
-    print("=" * 70)
+    lines.append("\n" + "=" * 70)
+    lines.append("Copy the above LaTeX code into your thesis document")
+    lines.append("=" * 70)
+
+    print("\n".join(lines))

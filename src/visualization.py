@@ -87,7 +87,7 @@ def visualize_embeddings(model, test_dataset, eval_transform, device, config,
         for fruit in config.TEST_FRUITS:
             for class_idx, quality in enumerate(config.CLASSES):
                 images = test_dataset.data[fruit][quality][:n_samples_per_class]
-                for img_path in tqdm(images, desc=f"{fruit}/{quality}", leave=False, mininterval=10):
+                for img_path in tqdm(images, desc=f"{fruit}/{quality}", leave=False, mininterval=30, miniters=20):
                     img = Image.open(img_path).convert("RGB")
                     t = eval_transform(img).unsqueeze(0).to(device)
                     emb = model.encoder(t)
@@ -144,7 +144,7 @@ def plot_confusion_matrices(model, test_dataset, device, config):
 
     for idx, fruit in enumerate(config.TEST_FRUITS):
         preds, labels = [], []
-        for _ in tqdm(range(100), desc=f"Testing {fruit}", leave=False, mininterval=10):
+        for _ in tqdm(range(100), desc=f"Testing {fruit}", leave=False, mininterval=30, miniters=20):
             si, sl, qi, ql, _ = test_dataset.get_episode(config.N_SHOT, config.N_QUERY, fruit=fruit)
             si, sl, qi = si.to(device), sl.to(device), qi.to(device)
             with torch.no_grad():
