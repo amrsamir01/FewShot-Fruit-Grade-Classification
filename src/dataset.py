@@ -24,7 +24,7 @@ class FruitQualityDataset:
         self,
         data_root,
         fruit_types,
-        classes,
+        classes=("fresh", "rotten"),
         transform=None,
         support_transform=None,
         query_transform=None,

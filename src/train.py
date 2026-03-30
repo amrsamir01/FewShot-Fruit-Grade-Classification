@@ -71,7 +71,7 @@ def save_checkpoint(model, optimizer, epoch, metrics, path):
 
 
 def load_checkpoint(model, optimizer, path, device):
-    checkpoint = torch.load(path, map_location=device)
+    checkpoint = torch.load(path, map_location=device, weights_only=False)
     model.load_state_dict(checkpoint["model_state_dict"])
     if optimizer:
         optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
@@ -168,6 +168,7 @@ def train_protonet(model, train_loader, val_loader, criterion, config, device):
 
     history = {"train_loss": [], "train_acc": [], "val_acc": [], "lr": [], "temperature": [], "gap": []}
     best_val_acc = 0.0
+    best_state = None
 
     print("=" * 70)
     print("TRAINING WITH WARMUP AND EARLY STOPPING")
@@ -211,6 +212,7 @@ def train_protonet(model, train_loader, val_loader, criterion, config, device):
 
         if val_acc > best_val_acc:
             best_val_acc = val_acc
+            best_state = {k: v.clone() for k, v in model.state_dict().items()}
             save_checkpoint(
                 model, optimizer, epoch,
                 {"val_acc": val_acc, "train_acc": train_acc, "gap": gap},
@@ -228,4 +230,10 @@ def train_protonet(model, train_loader, val_loader, criterion, config, device):
     print("=" * 70)
     print(f"Best validation accuracy: {best_val_acc:.3f}")
     print(f"Final train/val gap:      {history['gap'][-1]:+.3f}")
+
+    # Restore the best model weights before returning
+    if best_state is not None:
+        model.load_state_dict(best_state)
+        print("  -> Best model weights restored.")
+
     return history

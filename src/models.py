@@ -26,15 +26,18 @@ from torchvision import models
 def _build_backbone(backbone: str, pretrained: bool = True):
     """Return (encoder, in_features) for the chosen backbone."""
     if backbone == "resnet18":
-        enc = models.resnet18(pretrained=pretrained)
+        weights = models.ResNet18_Weights.IMAGENET1K_V1 if pretrained else None
+        enc = models.resnet18(weights=weights)
         in_feat = enc.fc.in_features
         enc.fc = nn.Identity()
     elif backbone == "resnet50":
-        enc = models.resnet50(pretrained=pretrained)
+        weights = models.ResNet50_Weights.IMAGENET1K_V1 if pretrained else None
+        enc = models.resnet50(weights=weights)
         in_feat = enc.fc.in_features
         enc.fc = nn.Identity()
     elif backbone == "efficientnet_b0":
-        enc = models.efficientnet_b0(pretrained=pretrained)
+        weights = models.EfficientNet_B0_Weights.IMAGENET1K_V1 if pretrained else None
+        enc = models.efficientnet_b0(weights=weights)
         in_feat = enc.classifier[1].in_features
         enc.classifier = nn.Identity()
     else:
@@ -51,6 +54,7 @@ class EmbeddingNetwork(nn.Module):
                  pretrained=True, dropout_rate=0.4, freeze_early=True):
         super().__init__()
         self.dropout_rate = dropout_rate
+        self.backbone_name = backbone
         self.encoder, in_features = _build_backbone(backbone, pretrained)
 
         if pretrained and freeze_early:
@@ -66,8 +70,14 @@ class EmbeddingNetwork(nn.Module):
         self.embedding_dim = embedding_dim
 
     def _freeze_early_layers(self):
+        if self.backbone_name in ("resnet18", "resnet50"):
+            freeze_patterns = ("layer1", "conv1", "bn1")
+        elif self.backbone_name == "efficientnet_b0":
+            freeze_patterns = ("features.0", "features.1")
+        else:
+            return
         for name, param in self.encoder.named_parameters():
-            if "layer1" in name or "conv1" in name or "bn1" in name:
+            if any(p in name for p in freeze_patterns):
                 param.requires_grad = False
 
     def forward(self, x):
