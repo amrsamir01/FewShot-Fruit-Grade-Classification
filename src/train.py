@@ -86,7 +86,7 @@ def train_epoch(model, dataloader, criterion, optimizer, device, gradient_clip=1
     model.train()
     total_loss, total_acc, n_episodes = 0.0, 0.0, 0
 
-    pbar = tqdm(dataloader, desc="Training", leave=False, mininterval=10)
+    pbar = tqdm(dataloader, desc="Training", leave=False, mininterval=30, miniters=50)
     for support_imgs, support_lbls, query_imgs, query_lbls, fruit in pbar:
         support_imgs = support_imgs.to(device)
         support_lbls = support_lbls.to(device)
@@ -120,7 +120,7 @@ def evaluate(model, dataloader, device, desc="Evaluating", return_all=False):
     all_accuracies = []
     fruit_accuracies = defaultdict(list)
 
-    pbar = tqdm(dataloader, desc=desc, leave=False, mininterval=10)
+    pbar = tqdm(dataloader, desc=desc, leave=False, mininterval=30, miniters=50)
     for support_imgs, support_lbls, query_imgs, query_lbls, fruit in pbar:
         support_imgs = support_imgs.to(device)
         support_lbls = support_lbls.to(device)
@@ -203,12 +203,13 @@ def train_protonet(model, train_loader, val_loader, criterion, config, device):
         else:
             status = "GOOD"
 
-        print(
-            f"\nEpoch {epoch}/{config.EPOCHS} [{status}]"
-            f"\n  Train: Loss={train_loss:.4f}, Acc={train_acc:.3f}"
-            f"\n  Val:   Acc={val_acc:.3f} | Gap={gap:+.3f} | Temp={temp:.3f}"
-            f"\n  LR:    {current_lr:.2e}"
-        )
+        if epoch == 1 or epoch % 5 == 0 or epoch == config.EPOCHS:
+            print(
+                f"\nEpoch {epoch}/{config.EPOCHS} [{status}]"
+                f"\n  Train: Loss={train_loss:.4f}, Acc={train_acc:.3f}"
+                f"\n  Val:   Acc={val_acc:.3f} | Gap={gap:+.3f} | Temp={temp:.3f}"
+                f"\n  LR:    {current_lr:.2e}"
+            )
 
         if val_acc > best_val_acc:
             best_val_acc = val_acc
