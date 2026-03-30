@@ -833,7 +833,7 @@ def collect_dataset_statistics(data_root, train_fruits, test_fruits,
             stats["train"][fruit][quality] = count
             stats["total"]["per_class"][quality] += count
             total_train += count
-            fruit_counts.append(f"{quality}: {count}")
+            fruit_counts.append(f"{quality}: {count}" if os.path.exists(folder) else f"{quality}: 0 (missing)")
         train_lines.append(f"  {fruit.upper()}: {' | '.join(fruit_counts)}")
     print("\n".join(train_lines))
 
@@ -857,7 +857,7 @@ def collect_dataset_statistics(data_root, train_fruits, test_fruits,
             stats["test"][fruit][quality] = count
             stats["total"]["per_class"][quality] += count
             total_test += count
-            fruit_counts.append(f"{quality}: {count}")
+            fruit_counts.append(f"{quality}: {count}" if os.path.exists(folder) else f"{quality}: 0 (missing)")
         test_lines.append(f"  {fruit.upper()}: {' | '.join(fruit_counts)}")
     print("\n".join(test_lines))
 
