@@ -38,6 +38,24 @@ from src.train import train_epoch, evaluate
 
 
 # ====================================================================== #
+#  CI helper
+# ====================================================================== #
+
+def _ci95(accuracies):
+    """Return the half-width (margin of error) of the 95% CI using the t-distribution.
+
+    Uses the t-distribution with (n-1) degrees of freedom and sample standard
+    deviation (ddof=1), which is correct for any sample size — including small
+    numbers of trials (e.g. n=3 or n=5) where the Gaussian z=1.96 approximation
+    is inaccurate.
+    """
+    n = len(accuracies)
+    if n <= 1:
+        return 0.0
+    return sp_stats.t.ppf(0.975, df=n - 1) * np.std(accuracies, ddof=1) / np.sqrt(n)
+
+
+# ====================================================================== #
 #  Core evaluation helpers
 # ====================================================================== #
 
@@ -63,14 +81,14 @@ def test_on_unseen_fruits(model, test_dataset, device, config, n_trials=5):
 
     overall_accs = all_results["overall"]["accuracies"]
     all_results["overall"]["mean"] = np.mean(overall_accs)
-    all_results["overall"]["std"] = np.std(overall_accs)
-    all_results["overall"]["ci_95"] = 1.96 * np.std(overall_accs) / np.sqrt(len(overall_accs))
+    all_results["overall"]["std"] = np.std(overall_accs, ddof=1)
+    all_results["overall"]["ci_95"] = _ci95(overall_accs)
 
     for fruit in config.TEST_FRUITS:
         accs = all_results["per_fruit"][fruit]["accuracies"]
         all_results["per_fruit"][fruit]["mean"] = np.mean(accs)
-        all_results["per_fruit"][fruit]["std"] = np.std(accs)
-        all_results["per_fruit"][fruit]["ci_95"] = 1.96 * np.std(accs) / np.sqrt(len(accs))
+        all_results["per_fruit"][fruit]["std"] = np.std(accs, ddof=1)
+        all_results["per_fruit"][fruit]["ci_95"] = _ci95(accs)
 
     print(f"\nOverall: {all_results['overall']['mean']*100:.1f}% "
           f"+/- {all_results['overall']['ci_95']*100:.1f}%")
@@ -93,8 +111,8 @@ def ablation_n_shot(model, test_dataset, device, config, shots=None, n_episodes=
             accuracies.append(acc)
         results[k] = {
             "mean": np.mean(accuracies),
-            "std": np.std(accuracies),
-            "ci_95": 1.96 * np.std(accuracies) / np.sqrt(len(accuracies)),
+            "std": np.std(accuracies, ddof=1),
+            "ci_95": _ci95(accuracies),
         }
         print(f"    {k}-shot: {results[k]['mean']*100:.1f}% +/- {results[k]['ci_95']*100:.1f}%")
     return results
@@ -178,8 +196,8 @@ def train_baseline_model(model_class, model_name, train_dataset, val_dataset,
 
     return {
         "mean": mean_acc,
-        "std": np.std(all_accs),
-        "ci_95": 1.96 * np.std(all_accs) / np.sqrt(len(all_accs)),
+        "std": np.std(all_accs, ddof=1),
+        "ci_95": _ci95(all_accs),
         "episode_accs": all_accs,
         "per_fruit": per_fruit,
     }
@@ -213,8 +231,8 @@ def run_all_fsl_baselines(our_model, train_dataset, val_dataset, test_dataset,
 
     results["Nearest Centroid (pixels)"] = {
         "mean": np.mean(nc_accs),
-        "std": np.std(nc_accs),
-        "ci_95": 1.96 * np.std(nc_accs) / np.sqrt(len(nc_accs)),
+        "std": np.std(nc_accs, ddof=1),
+        "ci_95": _ci95(nc_accs),
         "episode_accs": nc_accs,
     }
     print(f"  Nearest Centroid: {np.mean(nc_accs)*100:.1f}%")
@@ -235,8 +253,8 @@ def run_all_fsl_baselines(our_model, train_dataset, val_dataset, test_dataset,
     )
     results["Ours (Full Model)"] = {
         "mean": our_mean,
-        "std": np.std(our_all_accs),
-        "ci_95": 1.96 * np.std(our_all_accs) / np.sqrt(len(our_all_accs)),
+        "std": np.std(our_all_accs, ddof=1),
+        "ci_95": _ci95(our_all_accs),
         "episode_accs": our_all_accs,
         "per_fruit": our_per_fruit,
     }
@@ -326,8 +344,8 @@ def backbone_ablation(train_dataset, val_dataset, test_dataset, config, device):
         total = sum(p.numel() for p in abl_model.parameters())
 
         results[backbone_name] = {
-            "mean": mean_acc, "std": np.std(all_accs),
-            "ci_95": 1.96 * np.std(all_accs) / np.sqrt(len(all_accs)),
+            "mean": mean_acc, "std": np.std(all_accs, ddof=1),
+            "ci_95": _ci95(all_accs),
             "per_fruit": per_fruit,
             "trainable_params": trainable, "total_params": total,
             "episode_accs": all_accs,
@@ -429,15 +447,15 @@ def single_species_baseline(single_fruit, test_dataset, transforms_dict,
                                        f"{single_fruit}->unseen Test", return_all=True)
 
     print(f"    {single_fruit}-trained -> unseen: {m_acc*100:.1f}% +/- "
-          f"{1.96*np.std(all_accs)/np.sqrt(len(all_accs))*100:.1f}%")
+          f"{_ci95(all_accs)*100:.1f}%")
 
     del ss_model, optimizer
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
     return {
-        "mean": m_acc, "std": np.std(all_accs),
-        "ci_95": 1.96 * np.std(all_accs) / np.sqrt(len(all_accs)),
+        "mean": m_acc, "std": np.std(all_accs, ddof=1),
+        "ci_95": _ci95(all_accs),
         "per_fruit": pf,
     }
 
@@ -460,8 +478,8 @@ def run_single_species_baselines(our_model, test_dataset, transforms_dict,
     m_acc, pf, all_accs, _ = evaluate(our_model, te_loader, device,
                                        "Multi-species", return_all=True)
     results["Multi-species (Ours)"] = {
-        "mean": m_acc, "std": np.std(all_accs),
-        "ci_95": 1.96 * np.std(all_accs) / np.sqrt(len(all_accs)),
+        "mean": m_acc, "std": np.std(all_accs, ddof=1),
+        "ci_95": _ci95(all_accs),
         "per_fruit": pf,
     }
 
@@ -564,8 +582,8 @@ def species_split_cross_validation(transforms_dict, config, device, epochs=20):
             "train_fruits": list(train_fruits),
             "test_fruits": test_fruits,
             "mean": m_acc,
-            "std": np.std(all_accs),
-            "ci_95": 1.96 * np.std(all_accs) / np.sqrt(len(all_accs)),
+            "std": np.std(all_accs, ddof=1),
+            "ci_95": _ci95(all_accs),
             "per_fruit": pf_acc,
         })
         print(f"  Result: {m_acc*100:.1f}% +/- {split_results[-1]['ci_95']*100:.1f}%")
@@ -722,15 +740,15 @@ def train_ablation_variant(variant_name, train_dataset, val_dataset, test_datase
                                        f"{variant_name} Test", return_all=True)
 
     print(f"    {variant_name}: {m_acc*100:.1f}% +/- "
-          f"{1.96*np.std(all_accs)/np.sqrt(len(all_accs))*100:.1f}%")
+          f"{_ci95(all_accs)*100:.1f}%")
 
     del abl_model, optimizer
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
     return {
-        "mean": m_acc, "std": np.std(all_accs),
-        "ci_95": 1.96 * np.std(all_accs) / np.sqrt(len(all_accs)),
+        "mean": m_acc, "std": np.std(all_accs, ddof=1),
+        "ci_95": _ci95(all_accs),
         "per_fruit": pf,
     }
 
@@ -750,8 +768,8 @@ def component_ablation(our_model, train_dataset, val_dataset, test_dataset,
                                                "Full model", return_all=True)
     results = {
         "Full Model": {
-            "mean": full_acc, "std": np.std(full_all),
-            "ci_95": 1.96 * np.std(full_all) / np.sqrt(len(full_all)),
+            "mean": full_acc, "std": np.std(full_all, ddof=1),
+            "ci_95": _ci95(full_all),
             "per_fruit": full_pf,
         }
     }
