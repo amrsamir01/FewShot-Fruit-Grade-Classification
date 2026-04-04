@@ -87,6 +87,3 @@ FruitVision/
 | 7 | Cross-validation | All C(5,3) = 10 species splits |
 | 8 | Statistical significance | Paired t-test + Wilcoxon signed-rank |
 
-## License
-
-This project is part of a Master's thesis. All rights reserved.
