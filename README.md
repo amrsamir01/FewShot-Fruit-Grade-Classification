@@ -87,3 +87,17 @@ FruitVision/
 | 7 | Cross-validation | All C(5,3) = 10 species splits |
 | 8 | Statistical significance | Paired t-test + Wilcoxon signed-rank |
 
+## Literature Search (MCP)
+
+`.mcp.json` registers three MCP servers for the thesis literature review. To
+install them:
+
+```bash
+pip install uv
+uv tool install "arxiv-mcp-server[pdf]"   # arXiv search + local paper library
+uv tool install paper-search-mcp          # Crossref, PubMed, Google Scholar, PDF downloads
+npm install -g openalex-mcp               # OpenAlex catalogue: citations, venues, topics
+```
+
+Downloaded arXiv papers are written to `research/papers/` (git-ignored).
+

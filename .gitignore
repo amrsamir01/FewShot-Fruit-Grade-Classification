@@ -31,3 +31,6 @@ Thumbs.db
 
 # Data (too large for git)
 FruitVision/
+
+# Downloaded papers from the arXiv MCP server
+research/papers/
