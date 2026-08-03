@@ -12,6 +12,14 @@ build/
 # Outputs
 checkpoints/
 results/
+.cache/
+
+# Per-machine dataset path (copy from configs/local.yaml.example)
+configs/local.yaml
+
+# Generated figures are committed deliberately (docs/figures/) so the thesis
+# figure is reviewable without re-running anything.
+!docs/figures/
 
 # Environment
 .env
