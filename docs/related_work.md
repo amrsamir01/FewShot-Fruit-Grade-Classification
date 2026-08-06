@@ -1,8 +1,15 @@
 # Related work and positioning
 
 Gathered via the arXiv and OpenAlex MCP servers configured in `.mcp.json`.
-Verify every entry before it enters `bachelor.bib` — arXiv IDs are given so they
-can be re-fetched.
+Verify every entry before it enters the bibliography — arXiv IDs are given so
+they can be re-fetched.
+
+**Audit, 2026-08-04.** All previously-flagged forward-dated arXiv IDs were
+re-fetched and confirmed real: LMP 2602.18811, CLIP-SPM 2512.19036,
+HyCal 2604.15678, Kanulla 2601.13665, Zhang IDR 2511.14279. Note HyCal is
+few-shot *class-incremental* learning, so check its one-line summary below still
+says what you mean. Two papers that invalidate earlier positioning claims were
+added in §4 and §5; see the audit notes there.
 
 ---
 
@@ -52,6 +59,8 @@ distinct regime and is the framing of contribution C1.
 | Oquab et al., *DINOv2*, TMLR 2024 | Strong frozen self-supervised features. |
 | Bendou et al., *Inferring Latent Class Statistics from Text*, 2023 (arXiv 2311.14544) | Text-derived statistics predict the mean and covariance of visual class distributions; notes CLIP's cross-domain limits in few-shot settings. |
 | Huang et al., *LP++: A Surprisingly Strong Linear Probe for Few-Shot CLIP*, CVPR 2024 (arXiv 2404.02285) | **Learnable class-wise blending of visual prototypes and text embeddings** — the formulation SAP follows. |
+| Goswami et al., *Cross-Modal Prototype Alignment and Mixing for Training-Free Few-Shot Classification*, 2026 (arXiv 2603.24528) | **Analyses image/text prototype mixing from a bias–variance perspective and shows it "acts like a shrinkage estimator."** This is SAP's stated motivation, already published. Must be cited *before* SAP is introduced — see `methodology.md` §4. |
+| Jaykumar P et al., *Proto-CLIP: Vision-Language Prototypical Network for Few-Shot Learning*, 2023 (arXiv 2307.03073) | Image + text prototypes in a prototypical framework, training-free and fine-tuned variants. Direct ancestor of the SAP formulation. |
 | Shakeri et al., *Few-shot Adaptation of Medical VLMs*, MICCAI 2024 (arXiv 2409.03868) | A text-informed linear probe matches convoluted prompt learning while running far faster. |
 | Wang et al., *Learning Multi-Modal Prototypes for CD-FSOD*, 2026 (arXiv 2602.18811) | Dual-branch text + visual prototypes for cross-domain detection; text encodes domain-invariant semantics, visual exemplars supply domain-specific detail. **The closest conceptual precedent.** |
 | Li et al., *CLIP-SPM*, 2025 (arXiv 2512.19036) | Semantic prototype modulation for visually similar classes. |
@@ -63,24 +72,45 @@ distinct regime and is the framing of contribution C1.
 
 | Work | Relevance |
 |---|---|
+| **Mothkur et al., *AgroQuali-FSL: a few-shot deep learning framework with QualiProtoNet for automated quality grading of fruits and vegetables*, Scientific Reports 16(1), May 2026 (doi 10.1038/s41598-026-52715-0)** | **The nearest published work to this thesis.** CNN-Transformer encoder + prototype head, episodic *N*-way *K*-shot, decision fusion of backbone confidence with prototype distance, Grad-CAM. Evaluated on the *Fruits Fresh and Rotten* dataset — the same dataset lineage as FruitVision. Reports ~3–7 % gains over CNN/ViT/ResNet in 1- and 5-shot settings. See the differentiation table below. |
+| **Jain et al., *Privacy Preserving Ordinal-Meta Learning with VLMs for Fine-Grained Fruit Quality Prediction*, 2025 (arXiv 2511.01449)** | **VLMs applied to fruit freshness in both zero-shot and few-shot settings.** Proposes MAOML, a model-agnostic ordinal meta-learning algorithm exploiting label ordinality; 92.71 % accuracy averaged across fruits. Fine-grained ordinal shelf-life rather than binary grading, generative VLMs rather than dual-encoder prototypes, and no species holdout. |
 | Wang & Wang, *Plant Leaves Classification: Few-Shot Learning with Siamese Networks*, IEEE Access 2019 (doi 10.1109/ACCESS.2019.2947510) | FSL in the plant domain; closest agricultural precedent. |
 | Li et al., *Plant Disease Detection and Classification by Deep Learning — A Review*, IEEE Access 2021 | Survey; establishes that cross-species generalisation is under-studied. |
-| Kanulla et al., *Transformer-based Multi-task Fusion for Food Spoilage Detection*, 2026 (arXiv 2601.13665) | CNN+DeiT fusion for spoilage and shelf-life. **No VLM, no cross-species protocol** — the nearest work to this thesis. |
+| Kanulla et al., *Transformer-based Multi-task Fusion for Food Spoilage Detection*, 2026 (arXiv 2601.13665) | CNN+DeiT fusion for spoilage and shelf-life. No VLM, no cross-species protocol. |
+| Wei et al., *Benchmarking In-the-wild Multimodal Disease Recognition*, 2024 (arXiv 2408.03120) | Multimodal (text + visual) prototypes for plant disease, with few-shot and training-free arms. The nearest agricultural precedent for the SAP formulation. |
+| Meshram & Patil, *FruitNet: Indian fruits image dataset with quality*, Data in Brief 40 (2021) 107686 (doi 10.1016/j.dib.2021.107686; Mendeley 10.17632/b6fftwbr2v) | The second dataset. 14,700+ images, 6 species (apple, banana, guava, lime, orange, pomegranate), Good/Bad/Mixed, indoor **and** outdoor capture. Public domain and properly citable. |
 | Bresilla et al., *Single-Shot CNNs for Real-Time Fruit Detection*, Front. Plant Sci. 2019 | Fruit detection, not quality grading. |
 
 ### The gap this thesis fills
 
-Searches over arXiv (`cs.CV`) and OpenAlex for vision-language methods applied
-to fruit freshness/spoilage returned **no matches**. Combined with the absence
-of a cross-species quality-grading protocol, this gives the contribution a clean
-position:
+Vision-language methods **have** been applied to fruit freshness (Jain et al.,
+2025), and few-shot prototypical grading of produce **has** been published
+(Mothkur et al., 2026). Neither claim is available to this thesis, and any
+sentence asserting otherwise must not survive into the manuscript.
 
-> An unaddressed task (**CSQG**), a rigorous benchmark including the control
-> that determines whether few-shot adaptation is needed at all, and a
-> well-grounded method (text-anchored prototypes) applied to it.
+What remains unaddressed is the *protocol*. No work found holds out an entire
+species and tests on it, and none includes the zero-label control that
+determines whether a support set is needed at all:
 
-That shape — new task + honest benchmark + sensible method — is more reliably
-defensible at master's level than a novel loss function.
+| Axis | AgroQuali-FSL | MAOML (2511.01449) | Kanulla (2601.13665) | This thesis |
+|---|---|---|---|---|
+| Holds out an entire **species**, tests on unseen | not evident | no | no | **yes (LOSO ×5)** |
+| **Zero-label control** — does the support set help at all? | no | no | no | **yes (`zeroshot_supervised`)** |
+| Text/VLM anchor for grading | no | yes (generative VLM) | no | **yes (CLIP dual-encoder prototypes)** |
+| Cross-dataset, cross-capture transfer | no | no | no | **yes (FruitVision → FruitNet)** |
+| Paired stats on frozen shared episode banks, typed CIs | no | no | no | **yes** |
+
+> **Open verification task.** The AgroQuali-FSL row is inferred from abstract and
+> secondary summaries — the full text was not retrievable at audit time. Obtain
+> the PDF and confirm its evaluation protocol. **If it does hold out species, C1
+> needs rework**, and that must be known before the related-work chapter is written.
+
+The defensible position is therefore *protocol and benchmark*, not task novelty
+and not method novelty:
+
+> A cross-species grading protocol (**CSQG**) extended to a cross-capture
+> transfer, a benchmark whose paired statistics are actually valid, and the
+> control that determines whether few-shot adaptation is needed at all.
 
 ## 6. Statistical practice
 
@@ -101,3 +131,8 @@ The README's dataset link is a bare `https://www.kaggle.com/` homepage URL with
 no dataset slug, so **FruitVision is not currently citable**. Before submission,
 identify the exact owner/slug and license and add a proper bibliography entry —
 a reviewer will ask where the data came from.
+
+Adding FruitNet (§5) de-risks but does not close this: the thesis then has at
+least one dataset with a real DOI and a stated licence, so failing to trace
+FruitVision's provenance would degrade one experiment rather than invalidate the
+whole empirical chapter. Still trace it.

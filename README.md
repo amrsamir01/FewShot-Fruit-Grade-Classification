@@ -29,6 +29,22 @@ marginal shift that standard cross-domain few-shot benchmarks model.
 
 See [docs/methodology.md](docs/methodology.md) for the formalisation.
 
+## Contributions
+
+The claim is **protocol and benchmark**, not task novelty and not method novelty.
+Both of the latter have prior art — see
+[docs/related_work.md](docs/related_work.md) §5 for the differentiation table.
+
+| | Claim |
+|---|---|
+| **C1** | **CSQG**: cross-species quality grading as a conditional-shift task, with a leave-one-species-out protocol extended to a cross-capture transfer (FruitVision → FruitNet). |
+| **C2** | The **zero-label control** and what it shows about whether few-shot adaptation is needed at all when label semantics are invariant. Unclaimed elsewhere, and holds whichever way the number falls. |
+| **C3** | A benchmark whose **statistics are actually valid**: frozen shared episode banks, three explicitly-typed CI units, `assert_single_factor`, and a documented correction of the invalid pre-refactor tests. |
+| **C4** | **SAP**, the shrinkage view of prototype mixing instantiated with a shot-adaptive coefficient calibrated without target labels. An applied method, not a novel one. |
+
+Species-adversarial GRL training is an ablation footnote, not a contribution:
+`adversarial_weight` defaults to `0.0` and the arm has never been run.
+
 ## Architecture
 
 ![architecture](docs/figures/architecture.png)
@@ -56,6 +72,21 @@ bash scripts/run_all.sh --stage e1
 bash scripts/run_all.sh --data-root /path/to/FruitVision
 ```
 
+## Interactive demo
+
+```bash
+pip install -r requirements-demo.txt
+python -m fsgrade.demo.prefetch                 # once, while online
+python -m fsgrade.demo --data-root /path/to/FruitVision
+```
+
+Pick a species the model has never seen, give it *K* labelled examples, watch
+the prototypes form, and grade queries with the zero-shot baseline running
+side-by-side. Runs fully offline; **SAP and the CLIP text arm need no trained
+checkpoint**, so the demo works before the experiments finish.
+
+See [docs/demo.md](docs/demo.md).
+
 ## Method ladder
 
 Ordered so adjacent rows isolate a single factor. The transfer family shares one
@@ -74,7 +105,7 @@ checkpoint per fold, making "does the support set help?" an exact comparison.
 | `dinov2_ncc/probe`, `clip_ncc/probe` | K | frozen foundation features |
 | **`sap`** | K + text | **proposed: species-anchored prototypes** |
 
-### SAP (proposed)
+### SAP (applied method)
 
 A *K*-shot visual prototype cannot carry the species-conditional appearance
 prior when *K* is small — but CLIP's text tower supplies it for free:
@@ -86,6 +117,14 @@ p_c = normalize( α_K · p_c^visual + (1 − α_K) · p_c^text ),   α_K = K / (
 κ is calibrated on **seen-species validation episodes only**. At K = 0 this
 degenerates exactly to zero-shot CLIP, so one model spans the whole shot range.
 The falsifiable claim: **the text anchor helps most at low K**.
+
+**SAP is not claimed as novel.** Blending visual and text prototypes is an
+established line (Proto-CLIP, LP++, LMP), and the bias–variance reading of that
+blend as a *shrinkage estimator* is published by Goswami et al. (2026,
+arXiv 2603.24528). What is ours is narrow and specific: κ is fitted without ever
+touching a target-species label, and K = 0 lands exactly on zero-shot CLIP so the
+shot curve is continuous through the zero-label control. See
+[docs/methodology.md](docs/methodology.md) §4.
 
 ## What makes the numbers trustworthy
 
@@ -103,19 +142,27 @@ The falsifiable claim: **the text anchor helps most at low K**.
 
 ## Experiments
 
-| # | Experiment | Purpose |
-|---|---|---|
-| E1 | Zero-shot supervised transfer | **Does few-shot adaptation buy anything?** |
-| E2 | Full baseline ladder on a shared bank | Unconfounded comparison |
-| E3 | Leave-one-species-out CV (5 folds) | Headline protocol |
-| E4 | Encoder comparison incl. DINOv2 / CLIP | Modern backbones |
-| E5 | K-shot curve K ∈ {0,1,3,5,10} | Tests SAP's central claim |
-| E6 | Ablations: freeze depth, contrastive, temperature, dropout, GRL | Component attribution |
-| E7 | Prompt-template sensitivity | Standard VLM reviewer question |
-| E8 | Cross-dataset transfer | Widens a narrow domain gap |
-| E9 | Robustness: compression, blur, colour shift, occlusion | Deployment credibility |
-| E10 | Error analysis, Grad-CAM | Results chapter depth |
-| E11 | C(5,3) split CV | Secondary robustness |
+Scoped to a weeks-long budget on one GPU. Priority is what the thesis cannot do
+without; "implemented" means a code path exists in `scripts/run_all.sh`.
+
+| # | Experiment | Purpose | Priority | Implemented |
+|---|---|---|---|---|
+| E1 | Zero-shot supervised transfer | **Does few-shot adaptation buy anything?** | must | yes |
+| E2 | Full baseline ladder on a shared bank | Unconfounded comparison | must | yes |
+| E3 | Leave-one-species-out CV (5 folds) | Headline protocol | must | yes |
+| E5 | K-shot curve K ∈ {0,1,3,5,10} | Tests SAP's central claim | must | yes |
+| E8 | Cross-dataset transfer → FruitNet | Cross-species **and** cross-capture shift | must | no — needs `configs/data/fruitnet.yaml` wiring |
+| E4 | Encoder comparison incl. DINOv2 / CLIP | Modern backbones | should | yes |
+| E6a | Ablation: freeze depth | Component attribution | should | yes |
+| E6b/c | Ablations: contrastive, temperature, dropout, GRL | Component attribution | cut | yes |
+| E7 | Prompt-template sensitivity | Standard VLM reviewer question | cut | **no** |
+| E9 | Robustness: compression, blur, colour shift, occlusion | Deployment credibility | cut | **no** |
+| E10 | Error analysis, Grad-CAM | Results chapter depth | cut | **no** |
+| E11 | C(5,3) split CV | Secondary robustness | cut | yes |
+
+Cut experiments belong in `REPRODUCIBILITY.md` limitations as named future work,
+not in the thesis as if they had been run. E7, E9 and E10 have no implementation
+at all — there is no prompt-sweep CLI, no corruption code and no Grad-CAM module.
 
 ## Repository layout
 
@@ -131,7 +178,7 @@ fsgrade/
   cli/         check_data.py build_banks.py cache_features.py evaluate.py
 configs/       base.yaml + experiment/*.yaml
 scripts/       run_all.sh  make_architecture_figure.py
-tests/         72 tests, no GPU or dataset required
+tests/         192 tests (154 functions, parametrised), no GPU or dataset required
 docs/          methodology.md evaluation_protocol.md architecture.md related_work.md
 ```
 
@@ -148,16 +195,36 @@ new work should use `fsgrade/`.
 
 ## Dataset
 
-FruitVision: 5 species × {fresh, rotten}, **6,978 images**
+**FruitVision** (primary): 5 species × {fresh, rotten}, **6,978 images**
 (3,800 fresh / 3,178 rotten). Verified per-species counts and manifest hash in
 [REPRODUCIBILITY.md](REPRODUCIBILITY.md).
 
 > **Open issue:** the exact Kaggle owner/slug and license still need to be
 > identified — the dataset is not yet citable.
 
+**FruitNet** (second dataset, for E8): Meshram & Patil, *Data in Brief* 40 (2021)
+107686, [doi:10.1016/j.dib.2021.107686](https://doi.org/10.1016/j.dib.2021.107686),
+Mendeley [10.17632/b6fftwbr2v](https://doi.org/10.17632/b6fftwbr2v), public domain.
+14,700+ images, 6 species (apple, banana, guava, lime, orange, pomegranate),
+Good/Bad/Mixed. Map `Good→fresh`, `Bad→rotten`, drop `Mixed` (recording the drop
+count in the manifest).
+
+Its value is that it was captured **indoors and outdoors with varied backgrounds
+and lighting**, unlike FruitVision's uniform setup. That turns E8 from a nominal
+cross-dataset check into a genuine cross-species *and* cross-capture shift, and
+gives the thesis one dataset with a real DOI regardless of how the FruitVision
+provenance question resolves. Config: `configs/data/fruitnet.yaml`.
+
 ## Status
 
-The framework is implemented and verified end to end (72 tests passing, smoke
+The framework is implemented and verified end to end (192 tests passing, smoke
 run green on the real dataset). **The thesis experiments have not been run
 yet**, and no result numbers are claimed here. Pre-refactor numbers are
 superseded and not comparable — see [REPRODUCIBILITY.md §7](REPRODUCIBILITY.md).
+
+> **Blocking prerequisite.** The recorded run environment has `timm: null` and
+> `open_clip: null`, so the frozen-foundation arms — `sap`, `clip_*`, `dinov2_*`,
+> `clip_text_zeroshot` — have **never executed**; they degrade to
+> `MethodUnavailable` with a recorded reason. Install the `foundation` extra and
+> confirm `sap` reports `n_episodes > 0` in a real run before scheduling anything
+> long, or a full ladder run will silently skip the proposed method.

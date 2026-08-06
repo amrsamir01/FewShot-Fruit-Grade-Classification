@@ -15,7 +15,12 @@ progression, and so the *interesting* comparisons are adjacent:
     protonet/_temp/ours   -> prototypical family
     clip_text_zeroshot    -> language only, NO images of the unseen species
     dinov2_* / clip_*     -> frozen foundation features
-    sap                   -> proposed: text-anchored prototypes
+    sap                   -> text-anchored prototypes (applied, not novel)
+
+CAVEAT: ``ours`` is presently an alias of ``protonet_temp`` -- identical class,
+identical kwargs (see ``EpisodicMethod.MODULES``). Any table placing them on
+adjacent rows is reporting seed noise as a method delta. Resolve before writing
+the results chapter.
 """
 
 from __future__ import annotations

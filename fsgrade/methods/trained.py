@@ -37,10 +37,20 @@ class EpisodicMethod(BaseMethod):
     trains_episodically = True
     adapts_per_episode = False
 
+    # WARNING -- "ours" and "protonet_temp" are currently IDENTICAL: same class,
+    # same kwargs, and no config in configs/ or scripts/run_all.sh distinguishes
+    # them. They differ only by the seed derived from the method name.
+    #
+    # Consequence: a reported `ours` vs `protonet_temp` delta measures
+    # training-run noise, not a method difference, and must not be presented as
+    # an ablation. Either give "ours" a real differentiating factor here, or drop
+    # it from the ladder and use "protonet_temp" as the reference method.
+    # (`stats.reference_method: ours` in configs/base.yaml, and every E4/E6 arm
+    # in scripts/run_all.sh, currently point at it.)
     MODULES = {
         "protonet": ("PrototypicalNetwork", {"use_temperature": False}),
         "protonet_temp": ("PrototypicalNetwork", {"use_temperature": True}),
-        "ours": ("PrototypicalNetwork", {"use_temperature": True}),
+        "ours": ("PrototypicalNetwork", {"use_temperature": True}),  # == protonet_temp
         "siamese": ("SiameseNetwork", {}),
         "matching": ("MatchingNetwork", {}),
     }

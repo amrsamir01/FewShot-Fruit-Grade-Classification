@@ -12,14 +12,25 @@ pip install -r requirements.txt
 pip install -e .                                     # makes `python -m fsgrade.cli.*` work anywhere
 ```
 
-Optional, for the foundation-model arms:
+**Required for the foundation-model arms — not actually optional for this thesis:**
 
 ```bash
-pip install timm open_clip_torch
+pip install timm open_clip_torch          # or: pip install -e ".[foundation]"
 ```
 
 Without them, DINOv2/CLIP/SAP are **skipped with a recorded reason** in
-`metrics.json` rather than crashing the sweep.
+`metrics.json` rather than crashing the sweep. That graceful degradation is a
+trap here: the `env.json` from the existing smoke runs records `timm: null` and
+`open_clip: null`, meaning **SAP — the proposed method — has never executed**, and
+a full ladder run on that environment would quietly omit it.
+
+Before scheduling any long run, confirm the arms are live:
+
+```bash
+python -c "import timm, open_clip; print(timm.__version__, open_clip.__version__)"
+# then, after a real run:
+#   metrics.json must show sap with n_episodes > 0 and no MethodUnavailable reason
+```
 
 The environment actually used for a run is captured in `env.json`: Python and
 package versions, GPU name and memory, CUDA/cuDNN versions, git commit, a hash
@@ -119,7 +130,7 @@ you believe you ran a sweep you did not run.
 ## 5. Tests
 
 ```bash
-python -m pytest tests/ -q          # 72 tests, ~40 s, no GPU, no dataset needed
+python -m pytest tests/ -q          # 192 tests, ~55 s, no GPU, no dataset needed
 ```
 
 They use a synthetic dataset built in a temp directory. Notable guarantees:
@@ -137,14 +148,31 @@ They use a synthetic dataset built in a temp directory. Notable guarantees:
 
 - **Chance is 50 %.** Two-way, balanced queries. Read every accuracy against 50,
   not 0. Balanced accuracy, MCC and AUC characterise it better.
-- **One dataset.** All five species share a capture setup, so the cross-species
-  gap is narrower than a true cross-dataset shift. Add a second dataset via
-  `fsgrade/data/index.py` to strengthen this.
+- **One dataset (being addressed).** All five FruitVision species share a capture
+  setup, so the cross-species gap is narrower than a true cross-dataset shift.
+  FruitNet is being added as a second dataset — see `configs/data/fruitnet.yaml`,
+  which also documents the code change still needed in
+  `fsgrade/data/episodes.py` before genuine train-here/test-there transfer works.
 - **Fold-level n = 5.** The interval that supports the generalisation claim is
-  necessarily wide with five species. It is reported anyway.
+  necessarily wide with five species. It is reported anyway. FruitNet's six
+  species give n = 6 on that dataset; the two intervals are **not** comparable
+  and must not share a results column.
 - **Dataset provenance unresolved.** The original Kaggle link has no dataset
   slug; the exact source and license must be identified before submission.
+  FruitNet carries a real DOI, which limits the blast radius but does not fix it.
 - **No MAML / gradient-based meta-learning baseline.** Worth acknowledging.
+- **`ours` is an alias of `protonet_temp`.** Identical class, identical kwargs,
+  no config distinguishes them (see the warning in `fsgrade/methods/trained.py`).
+  Any delta between those two rows is seed noise. Resolve before the results
+  chapter — either differentiate `ours` or drop it and make `protonet_temp` the
+  reference method.
+- **Experiments cut for budget.** E6b/c, E7, E9, E10 and E11 are out of scope for
+  this submission. E7 (prompt-template sensitivity), E9 (robustness corruptions)
+  and E10 (error analysis, Grad-CAM) have **no implementation at all** — no
+  prompt-sweep CLI, no corruption code, no Grad-CAM module. They are future work
+  and must not be described as run.
+- **`fsgrade/analysis/` is empty.** Table and figure generation is unwritten, so
+  every results artifact still has to be produced by hand or by new code.
 
 ## 7. Superseded results
 

@@ -143,10 +143,12 @@ separate passes.
 - Cross-entropy with label smoothing (0.1). Note label smoothing systematically
   induces underconfidence, so it is a factor in the calibration discussion.
 - Supervised contrastive auxiliary term, weight λ = 0.1 (Khosla et al., 2020).
-- **Species-adversarial term (C3):** a species classifier behind a gradient
-  reversal layer (Ganin & Lempitsky, 2015), λ ramped on the DANN schedule.
-  Rationale: the training set carries species labels that the original model
-  discarded entirely, yet species is exactly the nuisance variable under CSQG.
+- **Species-adversarial term (ablation, not a contribution):** a species
+  classifier behind a gradient reversal layer (Ganin & Lempitsky, 2015), λ ramped
+  on the DANN schedule. Rationale: the training set carries species labels that
+  the original model discarded entirely, yet species is exactly the nuisance
+  variable under CSQG. `adversarial_weight` defaults to `0.0` and this arm has
+  never been run; it is a footnote until it is.
 
 ---
 
@@ -172,7 +174,14 @@ logits     = scale · (E_image(q) · p_cᵀ)
 
 ### Shot-adaptive blending
 
-A *K*-shot mean has variance ~1/*K*, so the weight on the visual prototype
+Mixing visual and text prototypes is a **shrinkage estimator**: the text anchor
+is a low-variance, high-bias estimate of the class centroid, the *K*-shot visual
+mean is high-variance and low-bias, and the blend trades one against the other.
+This bias–variance reading is not ours — it is established by Goswami et al.
+(2026, arXiv 2603.24528), and LP++ (Huang et al., 2024) already learns class-wise
+blending multipliers. We adopt it and instantiate it.
+
+Because a *K*-shot mean has variance ~1/*K*, the weight on the visual prototype
 should grow with *K*. We use the shrinkage form
 
 ```
@@ -195,22 +204,37 @@ Tested by **E5**: the K ∈ {0, 1, 3, 5, 10} curve for `sap` versus `clip_ncc`.
 
 ### Positioning
 
-Text-anchored prototypes for cross-domain few-shot learning are an established,
-citable line — Bendou et al. (2023); LP++ (Huang et al., 2024); LMP
-(arXiv 2602.18811); CLIP-SPM (arXiv 2512.19036); HyCal (arXiv 2604.15678). A
-literature search over arXiv and OpenAlex found **no** application of
-vision-language methods to fruit freshness or spoilage grading, and no
-cross-species protocol for it. The contribution is therefore the *task and
-benchmark*, with a well-grounded method applied to it — a stronger and more
-defensible position for a master's thesis than a novel loss function.
+**SAP is an applied instantiation of an established line, not a new idea, and the
+thesis must say so first.** Text-anchored prototypes are well covered — Proto-CLIP
+(arXiv 2307.03073); Bendou et al. (2023); LP++ (Huang et al., 2024); LMP
+(arXiv 2602.18811); CLIP-SPM (arXiv 2512.19036); HyCal (arXiv 2604.15678) — and
+Goswami et al. (2026, arXiv 2603.24528) publish the exact bias–variance/shrinkage
+analysis that motivates the blend. Nor is the application domain untouched:
+Jain et al. (2025, arXiv 2511.01449) apply VLMs to fruit freshness in zero- and
+few-shot settings, and Mothkur et al. (2026) publish episodic prototypical
+grading of produce on the same dataset lineage as FruitVision.
+
+What is defensibly ours in SAP is narrower and should be claimed precisely:
+
+1. **κ is calibrated on seen-species validation episodes only.** No target-species
+   labels are consumed by hyperparameter selection, so the cross-species claim
+   survives the calibration step. Methods that tune the blend on target data
+   cannot say this.
+2. **K = 0 degenerates exactly to zero-shot CLIP**, so a single model spans the
+   whole shot range and the K-curve is continuous through the zero-label point —
+   which is what makes it directly comparable to the E1 control.
+
+Neither is a large delta. Claim them plainly, cite the line above ahead of the
+method, and let the *protocol* carry the contribution.
 
 ### De-risking
 
-**C1 (task/benchmark) and C4 (methodology) stand regardless of whether SAP
-wins.** If text anchoring loses to a plain fine-tuned baseline, "few-shot
-adaptation contributes little over direct transfer when label semantics are
-invariant" is itself a legitimate, publishable finding. The thesis must not
-depend on SAP winning.
+**C1 (protocol), C2 (the control) and C3 (statistical validity) stand regardless
+of whether SAP wins.** If text anchoring loses to a plain fine-tuned baseline,
+"few-shot adaptation contributes little over direct transfer when label semantics
+are invariant" is itself a legitimate finding. The thesis must not depend on SAP
+winning — and after the 2026-08-04 literature audit it must not depend on SAP
+being novel either, since it is not.
 
 ---
 
